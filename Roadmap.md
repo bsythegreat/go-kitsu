@@ -61,7 +61,7 @@ currently implemented by this package.
 - [ ] Site Announcements
 
 ### User Libraries
-- [ ] Library Entries
+- [x] Library Entries
   - [x] Show
   - [x] List
   - [x] Create

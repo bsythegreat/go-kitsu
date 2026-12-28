@@ -94,7 +94,7 @@ func (s *LibraryService) Create(e *LibraryEntry, opts ...URLOption) (*LibraryEnt
 }
 
 // LibraryEntryUpdate contains the ID of the entry to update and the fields to
-// change. A nil field leaves the existing value unchanged. Use a pointer to a
+// change. Nil fields are omitted from the update request. Use a pointer to a
 // zero value to reset progress, clear notes or disable a flag.
 type LibraryEntryUpdate struct {
 	ID             string  `jsonapi:"primary,libraryEntries"`

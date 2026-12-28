@@ -383,7 +383,7 @@ func TestLibraryService_Update(t *testing.T) {
 
 		var body map[string]interface{}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Error(err)
+			t.Errorf("Could not decode library entry update request: %v", err)
 		}
 		want := map[string]interface{}{
 			"data": map[string]interface{}{
@@ -393,48 +393,65 @@ func TestLibraryService_Update(t *testing.T) {
 					"progress": float64(0),
 					"private":  false,
 					"notes":    "",
+					"rating":   "3.5",
 				},
 			},
 		}
 		deepEqual(t, body, want, "update request mismatch")
-		fmt.Fprint(w, `{"data":{"type":"libraryEntries","id":"1644","attributes":{"status":"planned"}}}`)
+		fmt.Fprint(w, `{"data":{"type":"libraryEntries","id":"1644","attributes":{"status":"planned","rating":"3.5"}}}`)
 	})
 
-	progress, private, notes := 0, false, ""
+	progress, private, notes, rating := 0, false, "", "3.5"
 	got, _, err := client.Library.Update(&LibraryEntryUpdate{
-		ID: "1644", Progress: &progress, Private: &private, Notes: &notes,
+		ID:       "1644",
+		Progress: &progress,
+		Private:  &private,
+		Notes:    &notes,
+		Rating:   &rating,
 	}, Include("anime"))
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Library.Update returned error: %v", err)
 	}
-	deepEqual(t, got, &LibraryEntry{ID: "1644", Status: LibraryEntryStatusPlanned}, "updated entry mismatch")
+	deepEqual(t, got, &LibraryEntry{ID: "1644", Status: LibraryEntryStatusPlanned, Rating: "3.5"}, "updated entry mismatch")
 }
 
-func TestLibraryService_UpdateMissingID(t *testing.T) {
+func TestLibraryService_Update_missingID(t *testing.T) {
 	setup()
 	defer teardown()
 
 	for _, changes := range []*LibraryEntryUpdate{nil, {}} {
 		got, resp, err := client.Library.Update(changes)
 		if err == nil || got != nil || resp != nil {
-			t.Errorf("Update(%v) returned %v, %v, %v, want an error before sending a request", changes, got, resp, err)
+			t.Errorf("Library.Update(%+v) returned (%v, %v, %v), want (nil, nil, error)", changes, got, resp, err)
 		}
 	}
 }
 
-func TestLibraryService_UpdateError(t *testing.T) {
+func TestLibraryService_Update_forbidden(t *testing.T) {
 	setup()
 	defer teardown()
 
 	mux.HandleFunc("/"+defaultAPIVersion+"library-entries/1644", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", defaultMediaType)
 		w.WriteHeader(http.StatusForbidden)
-		fmt.Fprint(w, `{"errors":[{"title":"Forbidden"}]}`)
+		fmt.Fprint(w, `{"errors":[{"title":"Forbidden","status":"403"}]}`)
 	})
 
 	progress := 7
 	got, resp, err := client.Library.Update(&LibraryEntryUpdate{ID: "1644", Progress: &progress})
-	if err == nil || got != nil || resp == nil || resp.StatusCode != http.StatusForbidden {
-		t.Errorf("Update returned %v, %v, %v, want nil entry and forbidden response with error", got, resp, err)
+	if got != nil {
+		t.Errorf("Library.Update entry = %+v, want nil", got)
+	}
+	errResp, ok := err.(*ErrorResponse)
+	if !ok {
+		t.Fatalf("Library.Update error = %T (%v), want *ErrorResponse", err, err)
+	}
+	deepEqual(t, errResp.Errors, []Error{{Title: "Forbidden", Status: "403"}}, "Library.Update error response mismatch")
+	if resp == nil {
+		t.Fatal("Library.Update returned nil response")
+	}
+	if got, want := resp.StatusCode, http.StatusForbidden; got != want {
+		t.Errorf("Library.Update response code = %d, want %d", got, want)
 	}
 }
 
