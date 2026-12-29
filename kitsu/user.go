@@ -39,6 +39,9 @@ type User struct {
 	// e.g. vikhyat
 	Name string `jsonapi:"attr,name,omitempty"`
 
+	Email    string `jsonapi:"attr,email,omitempty"`
+	Password string `jsonapi:"attr,password,omitempty"`
+
 	PastNames []string `jsonapi:"attr,pastNames,omitempty"`
 
 	// Unique slug used for page URLs, e.g. vikhyat
@@ -148,4 +151,83 @@ func (s *UserService) List(opts ...URLOption) ([]*User, *Response, error) {
 	}
 
 	return users, resp, nil
+}
+
+// Create creates a new User.
+func (s *UserService) Create(u *User, opts ...URLOption) (*User, *Response, error) {
+	if u == nil {
+		return nil, nil, fmt.Errorf("user is required")
+	}
+	urlStr := defaultAPIVersion + "users"
+
+	req, err := s.client.NewRequest("POST", urlStr, u, opts...)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	user := new(User)
+	resp, err := s.client.Do(req, user)
+	if err != nil {
+		return nil, resp, err
+	}
+
+	return user, resp, nil
+}
+
+// UserUpdate contains the ID of the user to update and the fields to change.
+// Nil fields are omitted from the update request. Use a pointer to a zero value
+// to clear a text field or disable a flag.
+type UserUpdate struct {
+	ID               string  `jsonapi:"primary,users"`
+	Name             *string `jsonapi:"attr,name,omitempty"`
+	Slug             *string `jsonapi:"attr,slug,omitempty"`
+	Email            *string `jsonapi:"attr,email,omitempty"`
+	Password         *string `jsonapi:"attr,password,omitempty"`
+	About            *string `jsonapi:"attr,about,omitempty"`
+	Location         *string `jsonapi:"attr,location,omitempty"`
+	WaifuOrHusbando  *string `jsonapi:"attr,waifuOrHusbando,omitempty"`
+	Birthday         *string `jsonapi:"attr,birthday,omitempty"`
+	Gender           *string `jsonapi:"attr,gender,omitempty"`
+	Title            *string `jsonapi:"attr,title,omitempty"`
+	RatingSystem     *string `jsonapi:"attr,ratingSystem,omitempty"`
+	Theme            *string `jsonapi:"attr,theme,omitempty"`
+	ProfileCompleted *bool   `jsonapi:"attr,profileCompleted,omitempty"`
+	FeedCompleted    *bool   `jsonapi:"attr,feedCompleted,omitempty"`
+}
+
+// Update applies changes to a User and returns the updated user.
+// This method needs authentication.
+func (s *UserService) Update(changes *UserUpdate, opts ...URLOption) (*User, *Response, error) {
+	if changes == nil || changes.ID == "" {
+		return nil, nil, fmt.Errorf("user ID is required")
+	}
+	urlStr := defaultAPIVersion + "users/" + changes.ID
+
+	req, err := s.client.NewRequest("PATCH", urlStr, changes, opts...)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	user := new(User)
+	resp, err := s.client.Do(req, user)
+	if err != nil {
+		return nil, resp, err
+	}
+
+	return user, resp, nil
+}
+
+// Delete deletes a User. This method needs authentication.
+func (s *UserService) Delete(userID string, opts ...URLOption) (*Response, error) {
+	if userID == "" {
+		return nil, fmt.Errorf("user ID is required")
+	}
+	urlStr := defaultAPIVersion + "users/" + userID
+
+	req, err := s.client.NewRequest("DELETE", urlStr, nil, opts...)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.client.Do(req, nil)
 }
