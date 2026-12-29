@@ -142,7 +142,7 @@ func TestUserService_Create(t *testing.T) {
 		fmt.Fprint(w, `{"data":{"id":"29745","type":"users","attributes":{"name":"chitanda","email":"chitanda@example.com"}}}`)
 	})
 
-	got, resp, err := client.User.Create(&User{
+	got, resp, err := client.User.Create(&UserCreate{
 		Name:     "chitanda",
 		Email:    "chitanda@example.com",
 		Password: "secret-password",
@@ -219,10 +219,31 @@ func TestUserService_Update_missingID(t *testing.T) {
 	setup()
 	defer teardown()
 
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		t.Fatalf("unexpected HTTP request: %s %s", r.Method, r.URL)
+	})
+
 	for _, changes := range []*UserUpdate{nil, {}} {
 		got, resp, err := client.User.Update(changes)
 		if err == nil || got != nil || resp != nil {
 			t.Errorf("User.Update(%+v) returned (%v, %v, %v), want (nil, nil, error)", changes, got, resp, err)
+		}
+	}
+}
+
+func TestUserService_Update_invalidID(t *testing.T) {
+	setup()
+	defer teardown()
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		t.Fatalf("unexpected HTTP request: %s %s", r.Method, r.URL)
+	})
+
+	location := "Tokyo"
+	for _, id := range []string{"abc", "-1", "+1", "123/extra", "../1", "12 3", "123?foo=bar"} {
+		got, resp, err := client.User.Update(&UserUpdate{ID: id, Location: &location})
+		if err == nil || got != nil || resp != nil {
+			t.Errorf("User.Update(ID=%q) returned (%v, %v, %v), want (nil, nil, error)", id, got, resp, err)
 		}
 	}
 }
@@ -275,9 +296,29 @@ func TestUserService_Delete_missingID(t *testing.T) {
 	setup()
 	defer teardown()
 
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		t.Fatalf("unexpected HTTP request: %s %s", r.Method, r.URL)
+	})
+
 	resp, err := client.User.Delete("")
 	if err == nil || resp != nil {
 		t.Errorf("User.Delete(\"\") returned (%v, %v), want (nil, error)", resp, err)
+	}
+}
+
+func TestUserService_Delete_invalidID(t *testing.T) {
+	setup()
+	defer teardown()
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		t.Fatalf("unexpected HTTP request: %s %s", r.Method, r.URL)
+	})
+
+	for _, id := range []string{"abc", "-1", "+1", "123/extra", "../1", "12 3", "123?foo=bar"} {
+		resp, err := client.User.Delete(id)
+		if err == nil || resp != nil {
+			t.Errorf("User.Delete(%q) returned (%v, %v), want (nil, error)", id, resp, err)
+		}
 	}
 }
 

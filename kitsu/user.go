@@ -39,8 +39,7 @@ type User struct {
 	// e.g. vikhyat
 	Name string `jsonapi:"attr,name,omitempty"`
 
-	Email    string `jsonapi:"attr,email,omitempty"`
-	Password string `jsonapi:"attr,password,omitempty"`
+	Email string `jsonapi:"attr,email,omitempty"`
 
 	PastNames []string `jsonapi:"attr,pastNames,omitempty"`
 
@@ -153,14 +152,45 @@ func (s *UserService) List(opts ...URLOption) ([]*User, *Response, error) {
 	return users, resp, nil
 }
 
+// UserCreate contains the fields to create a new Kitsu user.
+type UserCreate struct {
+	Name     string
+	Email    string
+	Password string
+}
+
+type userCreatePayload struct {
+	ID       string `jsonapi:"primary,users"`
+	Name     string `jsonapi:"attr,name,omitempty"`
+	Email    string `jsonapi:"attr,email,omitempty"`
+	Password string `jsonapi:"attr,password,omitempty"`
+}
+
+func isNumericID(id string) bool {
+	if id == "" {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		if id[i] < '0' || id[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // Create creates a new User.
-func (s *UserService) Create(u *User, opts ...URLOption) (*User, *Response, error) {
+func (s *UserService) Create(u *UserCreate, opts ...URLOption) (*User, *Response, error) {
 	if u == nil {
 		return nil, nil, fmt.Errorf("user is required")
 	}
 	urlStr := defaultAPIVersion + "users"
+	payload := &userCreatePayload{
+		Name:     u.Name,
+		Email:    u.Email,
+		Password: u.Password,
+	}
 
-	req, err := s.client.NewRequest("POST", urlStr, u, opts...)
+	req, err := s.client.NewRequest("POST", urlStr, payload, opts...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -188,7 +218,6 @@ type UserUpdate struct {
 	WaifuOrHusbando  *string `jsonapi:"attr,waifuOrHusbando,omitempty"`
 	Birthday         *string `jsonapi:"attr,birthday,omitempty"`
 	Gender           *string `jsonapi:"attr,gender,omitempty"`
-	Title            *string `jsonapi:"attr,title,omitempty"`
 	RatingSystem     *string `jsonapi:"attr,ratingSystem,omitempty"`
 	Theme            *string `jsonapi:"attr,theme,omitempty"`
 	ProfileCompleted *bool   `jsonapi:"attr,profileCompleted,omitempty"`
@@ -200,6 +229,9 @@ type UserUpdate struct {
 func (s *UserService) Update(changes *UserUpdate, opts ...URLOption) (*User, *Response, error) {
 	if changes == nil || changes.ID == "" {
 		return nil, nil, fmt.Errorf("user ID is required")
+	}
+	if !isNumericID(changes.ID) {
+		return nil, nil, fmt.Errorf("invalid user ID %q: must be numeric", changes.ID)
 	}
 	urlStr := defaultAPIVersion + "users/" + changes.ID
 
@@ -217,10 +249,14 @@ func (s *UserService) Update(changes *UserUpdate, opts ...URLOption) (*User, *Re
 	return user, resp, nil
 }
 
-// Delete deletes a User. This method needs authentication.
+// Delete schedules deletion of a User's account and its associated data.
+// This method needs authentication.
 func (s *UserService) Delete(userID string, opts ...URLOption) (*Response, error) {
 	if userID == "" {
 		return nil, fmt.Errorf("user ID is required")
+	}
+	if !isNumericID(userID) {
+		return nil, fmt.Errorf("invalid user ID %q: must be numeric", userID)
 	}
 	urlStr := defaultAPIVersion + "users/" + userID
 
